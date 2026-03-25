@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>지필 수행 반영 비율 및 수행평가 점수 계산기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap');
+        body { font-family: 'Pretendard', sans-serif; background-color: #f8fafc; }
+        .card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); transition: all 0.2s; }
+        .card:hover { box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .accent-box { background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%); }
+        .input-focus:focus { border-color: #6366f1; ring: 2px; ring-color: #6366f1; outline: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 text-center">
+            <div class="inline-block bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold mb-2 tracking-tight">문태고 2026학년도 성적 관리 도구</div>
+            <h1 class="text-3xl font-bold text-slate-800 tracking-tight">📊 지필 수행 반영 비율 및 수행평가 점수 계산기</h1>
+            <p class="text-slate-500 mt-2">중간/기말고사 및 수행평가 세부 항목을 자유롭게 편집하고 관리하세요</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- 1. 설정 영역 -->
+            <div class="lg:col-span-4 space-y-6">
+                <!-- 지필평가 설정 -->
+                <div class="card p-6 border-t-4 border-indigo-500">
+                    <h2 class="text-lg font-bold mb-4 flex items-center text-slate-700">
+                        <span class="mr-2 text-indigo-500">⚙️</span> 1. 기본 비율 설정
+                    </h2>
+                    
+                    <div class="space-y-3 mb-6">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">지필평가 (정기고사)</p>
+                        <div class="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border border-slate-100">
+                            <input type="checkbox" id="useMid" class="w-4 h-4 accent-indigo-600 cursor-pointer" onchange="updateAll()">
+                            <label for="useMid" class="text-sm flex-1 cursor-pointer font-medium text-slate-700">중간고사 실시</label>
+                            <div class="flex items-center gap-1 w-20">
+                                <input type="number" id="midWeight" value="30" class="w-full p-1 border rounded text-right text-sm focus:ring-1 focus:ring-indigo-400 outline-none" oninput="handleKeystroke()">
+                                <span class="text-xs text-slate-400">%</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border border-slate-100">
+                            <input type="checkbox" id="useFinal" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" onchange="updateAll()">
+                            <label for="useFinal" class="text-sm flex-1 cursor-pointer font-medium text-slate-700">기말고사 실시</label>
+                            <div class="flex items-center gap-1 w-20">
+                                <input type="number" id="finalWeight" value="30" class="w-full p-1 border rounded text-right text-sm focus:ring-1 focus:ring-indigo-400 outline-none" oninput="handleKeystroke()">
+                                <span class="text-xs text-slate-400">%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-4 border-t border-slate-100">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">수행평가 총 반영비율</p>
+                        <div class="flex items-center gap-2 bg-indigo-50 p-3 rounded-xl border border-indigo-100">
+                            <label class="text-sm font-bold text-indigo-800 flex-1">수행평가 합계 목표</label>
+                            <div class="flex items-center gap-1 w-20">
+                                <input type="number" id="perfTotalWeight" value="40" class="w-full p-1 border-none rounded bg-white text-right text-sm font-bold text-indigo-600 shadow-sm outline-none" oninput="handleKeystroke()">
+                                <span class="text-xs font-bold text-indigo-600">%</span>
+                            </div>
+                        </div>
+                        
+                        <div id="totalCheckMsg" class="text-[11px] text-center font-bold py-2 px-1 mt-2 rounded transition-all">
+                            반영 비율 합계: <span id="totalWeightDisplay">0</span>%
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 수행 세부 항목 관리 -->
+                <div class="card p-6 border-t-4 border-emerald-500">
+                    <div class="flex items-center justify-between mb-4 border-b pb-2 border-slate-50">
+                        <h2 class="text-lg font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-emerald-500">🧩</span> 2. 수행 세부 항목
+                        </h2>
+                        <button onclick="addPerfItem()" class="text-[10px] bg-slate-800 text-white px-3 py-1 rounded-full hover:bg-black transition-all font-bold">+ 항목 추가</button>
+                    </div>
+                    
+                    <div id="perfItemsContainer" class="space-y-2 max-h-[350px] overflow-y-auto pr-1">
+                        <!-- 항목 리스트가 JS로 생성됨 -->
+                    </div>
+
+                    <div id="perfSubtotalMsg" class="mt-4 p-3 rounded-xl text-[11px] text-center font-bold transition-all border border-dashed bg-slate-50 border-slate-200">
+                        수행 항목 합계: <span id="perfSubtotalDisplay">0</span>% / 목표: <span id="perfTargetDisplay">40</span>%
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 점수 입력 영역 -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="card p-6 min-h-[500px] relative overflow-hidden">
+                    <h2 class="text-lg font-bold mb-6 flex items-center text-slate-700 border-b pb-2 border-slate-50">
+                        <span class="mr-2 text-amber-500">📝</span> 3. 점수 입력 (원점수 100)
+                    </h2>
+                    
+                    <div id="scoreInputs" class="space-y-5">
+                        <!-- 동적 생성 -->
+                    </div>
+
+                    <div class="mt-12">
+                        <div class="accent-box text-white p-6 rounded-3xl shadow-xl shadow-indigo-100">
+                            <p class="text-indigo-100 text-[10px] font-semibold mb-1 tracking-widest uppercase">My Estimated Score</p>
+                            <div class="flex justify-between items-end">
+                                <div>
+                                    <span id="finalScore" class="text-5xl font-black">0.00</span>
+                                    <span class="text-indigo-200 text-lg ml-1 font-medium">/ 100</span>
+                                </div>
+                                <div id="finalGrade" class="text-2xl font-black bg-white/20 px-4 py-1 rounded-xl backdrop-blur-sm border border-white/30">-</div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between mt-4 px-2">
+                            <span class="text-[10px] text-slate-400 font-medium">A: 90↑ | B: 80↑ | C: 70↑</span>
+                            <span class="text-[10px] text-slate-400 font-medium">D: 60↑ | E: 60↓</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 역산표 영역 -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="card p-6 min-h-[500px] border-t-4 border-slate-700">
+                    <h2 class="text-lg font-bold mb-4 flex items-center text-slate-700 border-b pb-2 border-slate-50">
+                        <span class="mr-2 text-slate-500">🔍</span> 4. 항목별 역산표
+                    </h2>
+                    <div class="mb-4">
+                        <label class="block text-[10px] text-slate-400 font-bold mb-1 ml-1 uppercase tracking-tighter">분석할 대상 선택</label>
+                        <select id="reverseSelector" class="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-400 transition-all bg-slate-50 font-bold text-slate-700 cursor-pointer" onchange="renderReverseTable()">
+                            <!-- 동적 생성 -->
+                        </select>
+                    </div>
+                    
+                    <div class="overflow-y-auto max-h-[500px] border border-slate-100 rounded-xl scroll-smooth shadow-inner">
+                        <table class="w-full text-sm">
+                            <thead class="bg-slate-50 sticky top-0 border-b border-slate-100 shadow-sm">
+                                <tr class="text-slate-400 text-[11px] uppercase tracking-wider">
+                                    <th class="p-3 text-left font-bold">목표 환산점</th>
+                                    <th class="p-3 text-right font-bold">필요 원점수</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reverseTableBody">
+                                <!-- 동적 생성 -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-4 italic text-center leading-relaxed">해당 환산 점수를 받기 위한<br>최소한의 원점수(100점 만점 기준)를 나타냅니다.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 초기 데이터 (기본적으로 인공지능 기초 예시 데이터 유지)
+        let perfItems = [
+            { id: 101, name: 'AI 공존 보고서/발표', weight: 20 },
+            { id: 102, name: '데이터 전처리/모델구현', weight: 20 },
+            { id: 103, name: 'SDGs AI 프로젝트', weight: 0 }
+        ];
+
+        // 1. 초기 실행 및 동적 UI 생성 로직
+        function updateAll() {
+            renderConfigUI(); // 설정 리스트 전체 렌더링
+            syncDependentUI(); // 나머지 UI 업데이트
+        }
+
+        // 2. 다른 UI들(입력창, 결과, 역산표)만 업데이트 (타이핑 시 포커스 유지용)
+        function syncDependentUI() {
+            renderScoreInputs();
+            calculateTotal();
+            updateStatusMessages();
+            renderReverseTable();
+        }
+
+        // 키 입력 시 실행 (리스트 전체 리렌더링 없이 데이터만 갱신)
+        function handleKeystroke() {
+            updateDataFromUI();
+            syncDependentUI();
+        }
+
+        // UI에 입력된 현재 값들을 perfItems 배열에 동기화
+        function updateDataFromUI() {
+            perfItems.forEach(item => {
+                const nameInp = document.getElementById(`name_${item.id}`);
+                const weightInp = document.getElementById(`weight_${item.id}`);
+                if (nameInp) item.name = nameInp.value;
+                if (weightInp) item.weight = parseFloat(weightInp.value) || 0;
+            });
+        }
+
+        function addPerfItem() {
+            updateDataFromUI(); // 추가 전 현재 값 저장
+            perfItems.push({ id: Date.now(), name: '신규 수행항목', weight: 0 });
+            updateAll();
+        }
+
+        function removePerfItem(id) {
+            perfItems = perfItems.filter(item => item.id !== id);
+            updateAll();
+        }
+
+        // 설정 카드 렌더링
+        function renderConfigUI() {
+            const container = document.getElementById('perfItemsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+            
+            perfItems.forEach(item => {
+                const div = document.createElement('div');
+                div.className = "flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 hover:border-emerald-200 transition-colors group shadow-sm";
+                div.innerHTML = `
+                    <div class="flex-1">
+                        <input type="text" id="name_${item.id}" value="${item.name}" 
+                               oninput="handleKeystroke()" 
+                               class="w-full bg-transparent text-[11px] font-black text-slate-700 focus:outline-none border-b border-transparent focus:border-emerald-400 p-0.5" 
+                               placeholder="항목 명칭 입력">
+                    </div>
+                    <div class="flex items-center gap-1 w-20">
+                        <input type="number" id="weight_${item.id}" value="${item.weight}" 
+                               oninput="handleKeystroke()" 
+                               class="w-full p-1 border border-slate-200 rounded-lg bg-white text-center text-xs font-bold text-emerald-600 focus:ring-1 focus:ring-emerald-400 outline-none">
+                        <span class="text-[10px] font-bold text-slate-400">%</span>
+                    </div>
+                    <button onclick="removePerfItem(${item.id})" class="text-slate-300 hover:text-red-500 transition-colors px-1 text-lg font-medium">×</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // 상태 메시지 및 합계 안내 업데이트
+        function updateStatusMessages() {
+            const midUsed = document.getElementById('useMid').checked;
+            const finalUsed = document.getElementById('useFinal').checked;
+            const midW = parseFloat(document.getElementById('midWeight').value) || 0;
+            const finalW = parseFloat(document.getElementById('finalWeight').value) || 0;
+            const perfTotalTarget = parseFloat(document.getElementById('perfTotalWeight').value) || 0;
+            
+            // 1차 지필평가 반영 (전체 100% 검사)
+            const total = (midUsed ? midW : 0) + (finalUsed ? finalW : 0) + perfTotalTarget;
+            const totalMsg = document.getElementById('totalCheckMsg');
+            const totalDisplay = document.getElementById('totalWeightDisplay');
+            if (totalDisplay) totalDisplay.innerText = total;
+
+            if (total === 100) {
+                totalMsg.className = "text-[11px] text-center font-bold py-2 px-1 mt-2 rounded bg-green-50 text-green-600 border border-green-100 shadow-sm";
+                totalMsg.innerHTML = `✓ 비율 합계: 100% (유효함)`;
+            } else {
+                totalMsg.className = "text-[11px] text-center font-bold py-2 px-1 mt-2 rounded bg-red-50 text-red-600 border border-red-100 shadow-sm";
+                totalMsg.innerHTML = `⚠ 비율 합계: ${total}% (100% 필요)`;
+            }
+
+            // 수행평가 세부 합계 검사
+            const subTotalActual = perfItems.reduce((acc, item) => acc + item.weight, 0);
+            const subMsg = document.getElementById('perfSubtotalMsg');
+            document.getElementById('perfSubtotalDisplay').innerText = subTotalActual;
+            document.getElementById('perfTargetDisplay').innerText = perfTotalTarget;
+
+            if (subTotalActual === perfTotalTarget) {
+                subMsg.className = "mt-4 p-3 rounded-xl text-[11px] text-center font-bold bg-emerald-50 text-emerald-700 border-emerald-100 border shadow-sm";
+            } else {
+                subMsg.className = "mt-4 p-3 rounded-xl text-[11px] text-center font-bold bg-amber-50 text-amber-700 border-amber-100 border shadow-sm";
+            }
+
+            // 역산표 선택 상자 업데이트 (포커스 없는 경우만)
+            const selector = document.getElementById('reverseSelector');
+            const currentSelected = selector.value;
+            selector.innerHTML = '';
+            
+            if (midUsed) selector.innerHTML += `<option value="mid">중간고사 (${midW}%)</option>`;
+            if (finalUsed) selector.innerHTML += `<option value="final">기말고사 (${finalW}%)</option>`;
+            perfItems.forEach(i => {
+                if(i.weight > 0) selector.innerHTML += `<option value="${i.id}">${i.name || '미명칭 항목'} (${i.weight}%)</option>`;
+            });
+            selector.value = currentSelected || (midUsed ? 'mid' : 'final');
+        }
+
+        // 원점수 입력칸 생성
+        function renderScoreInputs() {
+            const container = document.getElementById('scoreInputs');
+            const savedScores = {};
+            container.querySelectorAll('input').forEach(i => { savedScores[i.id] = i.value; });
+            
+            container.innerHTML = '';
+            
+            const createRow = (id, label, weight) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center gap-3 animate-in fade-in duration-300";
+                div.innerHTML = `
+                    <div class="flex-1">
+                        <label class="block text-[10px] font-black text-slate-400 mb-1 uppercase tracking-tighter">${label} (${weight}%)</label>
+                        <input type="number" id="val_${id}" value="${savedScores['val_'+id] !== undefined ? savedScores['val_'+id] : 100}" 
+                               class="w-full p-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none text-sm font-bold text-slate-700 shadow-sm transition-all"
+                               oninput="calculateTotal()">
+                    </div>
+                    <div class="w-14 text-right pt-6">
+                        <p id="conv_${id}" class="text-sm font-black text-indigo-600 leading-none">0</p>
+                        <p class="text-[9px] text-slate-400 mt-1 uppercase font-bold">점</p>
+                    </div>
+                `;
+                container.appendChild(div);
+            }
+
+            if (document.getElementById('useMid').checked) createRow('mid', '중간고사', document.getElementById('midWeight').value);
+            if (document.getElementById('useFinal').checked) createRow('final', '기말고사', document.getElementById('finalWeight').value);
+            perfItems.forEach(item => createRow(item.id, item.name || '미명칭', item.weight));
+        }
+
+        // 최종 성적 계산
+        function calculateTotal() {
+            let totalSum = 0;
+
+            const calc = (id, weight) => {
+                const inputEl = document.getElementById('val_' + id);
+                const raw = inputEl ? (parseFloat(inputEl.value) || 0) : 0;
+                const conv = (raw * (weight / 100));
+                const display = document.getElementById('conv_' + id);
+                if (display) display.innerText = conv.toFixed(1).replace(/\.0$/, '');
+                return conv;
+            }
+
+            if (document.getElementById('useMid').checked) totalSum += calc('mid', parseFloat(document.getElementById('midWeight').value) || 0);
+            if (document.getElementById('useFinal').checked) totalSum += calc('final', parseFloat(document.getElementById('finalWeight').value) || 0);
+            perfItems.forEach(i => totalSum += calc(i.id, i.weight));
+
+            const finalScoreEl = document.getElementById('finalScore');
+            if (finalScoreEl) finalScoreEl.innerText = totalSum.toFixed(2);
+            
+            let grade = 'E';
+            if (totalSum >= 90) grade = 'A';
+            else if (totalSum >= 80) grade = 'B';
+            else if (totalSum >= 70) grade = 'C';
+            else if (totalSum >= 60) grade = 'D';
+            
+            const gradeEl = document.getElementById('finalGrade');
+            if (gradeEl) gradeEl.innerText = grade;
+        }
+
+        // 역산표 생성
+        function renderReverseTable() {
+            const selector = document.getElementById('reverseSelector');
+            const id = selector.value;
+            let weight = 0;
+            
+            if (id === 'mid') weight = parseFloat(document.getElementById('midWeight').value);
+            else if (id === 'final') weight = parseFloat(document.getElementById('finalWeight').value);
+            else {
+                const item = perfItems.find(i => i.id == id);
+                weight = item ? item.weight : 0;
+            }
+
+            const tbody = document.getElementById('reverseTableBody');
+            tbody.innerHTML = '';
+
+            if (weight <= 0) {
+                tbody.innerHTML = '<tr><td colspan="2" class="p-8 text-center text-slate-300 font-bold">비율이 설정되지 않은 항목입니다.</td></tr>';
+                return;
+            }
+
+            for (let target = Math.floor(weight); target >= 0; target--) {
+                const rawRequired = (target / (weight / 100)).toFixed(1);
+                if (rawRequired > 100.1) continue;
+
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-slate-50 hover:bg-indigo-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3 text-indigo-600 font-black">${target}점</td>
+                    <td class="p-3 text-right font-bold text-slate-700">${rawRequired > 100 ? 100 : rawRequired}점 <span class="text-[10px] font-normal text-slate-400">이상</span></td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+
+        window.onload = updateAll;
+    </script>
+</body>
+</html>
